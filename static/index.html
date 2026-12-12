@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud RAG Studio</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #131a2e;
+      --border: #24304f;
+      --text: #e6ecff;
+      --muted: #93a3c8;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --ok: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px 20px 48px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0; font-size: 1.65rem; }
+    .badge {
+      background: #1c2747;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr;
+      gap: 20px;
+    }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    h2 { margin-top: 0; font-size: 1.1rem; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    input[type="text"], textarea, input[type="file"] {
+      width: 100%;
+      background: #0d1324;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font: inherit;
+      margin-bottom: 12px;
+    }
+    textarea { min-height: 96px; resize: vertical; }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: #1f2a48;
+      color: var(--text);
+    }
+    button.danger {
+      background: transparent;
+      color: #f87171;
+      padding: 4px 8px;
+      font-size: 0.8rem;
+    }
+    .doc-list {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .doc-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0d1324;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+    }
+    .doc-meta { color: var(--muted); font-size: 0.78rem; }
+    .answer-box {
+      margin-top: 16px;
+      background: #0d1324;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      white-space: pre-wrap;
+    }
+    .source-card {
+      margin-top: 10px;
+      background: #0d1324;
+      border-left: 3px solid var(--accent);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+    }
+    .source-head {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-bottom: 4px;
+    }
+    .status { font-size: 0.85rem; color: var(--ok); margin-left: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Cloud RAG Studio</h1>
+        <div class="doc-meta">Retrieval-Augmented Generation with FastAPI &amp; TF-IDF Vector Search</div>
+      </div>
+      <div id="healthBadge" class="badge">Loading status...</div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>1. Knowledge Base</h2>
+        <label for="docTitle">Document Title</label>
+        <input id="docTitle" type="text" placeholder="e.g. Architecture Notes" />
+
+        <label for="docContent">Paste Text or Markdown</label>
+        <textarea id="docContent" placeholder="Paste knowledge base content here..."></textarea>
+        <button onclick="ingestText()">Add Text</button>
+        <span id="ingestStatus" class="status"></span>
+
+        <hr style="border-color: var(--border); margin: 16px 0;" />
+
+        <label for="fileInput">Or Upload (.txt, .md, .pdf)</label>
+        <input id="fileInput" type="file" accept=".txt,.md,.pdf" />
+        <button class="secondary" onclick="uploadFile()">Upload File</button>
+
+        <div id="docList" class="doc-list"></div>
+      </section>
+
+      <section class="card">
+        <h2>2. Ask a Question</h2>
+        <label for="questionInput">Query</label>
+        <input id="questionInput" type="text" placeholder="How does RAG reduce hallucinations?" />
+        <button onclick="askQuestion()">Retrieve &amp; Generate</button>
+
+        <div id="resultArea" style="display: none;">
+          <div id="answerBox" class="answer-box"></div>
+          <h3 style="font-size: 0.95rem; margin: 16px 0 6px;">Retrieved Sources</h3>
+          <div id="sourcesList"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    async function refreshStatus() {
+      const [hRes, dRes] = await Promise.all([fetch('/health'), fetch('/api/documents')]);
+      const health = await hRes.json();
+      const docs = await dRes.json();
+
+      document.getElementById('healthBadge').textContent =
+        `${health.documents} docs · ${health.chunks} chunks · mode: ${health.llm_mode}`;
+
+      const list = document.getElementById('docList');
+      list.innerHTML = '';
+      for (const doc of docs) {
+        const el = document.createElement('div');
+        el.className = 'doc-item';
+        el.innerHTML = `
+          <div>
+            <div>${escapeHtml(doc.title)}</div>
+            <div class="doc-meta">${doc.chunk_count} chunks · ${doc.char_count} chars</div>
+          </div>
+          <button class="danger" onclick="deleteDoc('${doc.doc_id}')">Remove</button>
+        `;
+        list.appendChild(el);
+      }
+    }
+
+    async function ingestText() {
+      const title = document.getElementById('docTitle').value.trim();
+      const content = document.getElementById('docContent').value.trim();
+      if (!title || !content) return alert('Provide both title and content.');
+
+      const res = await fetch('/api/ingest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, content })
+      });
+      if (!res.ok) return alert('Failed to ingest document.');
+      document.getElementById('docTitle').value = '';
+      document.getElementById('docContent').value = '';
+      document.getElementById('ingestStatus').textContent = 'Indexed!';
+      setTimeout(() => (document.getElementById('ingestStatus').textContent = ''), 2000);
+      await refreshStatus();
+    }
+
+    async function uploadFile() {
+      const input = document.getElementById('fileInput');
+      if (!input.files.length) return alert('Choose a file first.');
+      const form = new FormData();
+      form.append('file', input.files[0]);
+      const res = await fetch('/api/upload', { method: 'POST', body: form });
+      if (!res.ok) return alert('Upload failed.');
+      input.value = '';
+      await refreshStatus();
+    }
+
+    async function deleteDoc(id) {
+      await fetch(`/api/documents/${id}`, { method: 'DELETE' });
+      await refreshStatus();
+    }
+
+    async function askQuestion() {
+      const question = document.getElementById('questionInput').value.trim();
+      if (!question) return;
+      const res = await fetch('/api/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, top_k: 3 })
+      });
+      const data = await res.json();
+      document.getElementById('resultArea').style.display = 'block';
+      document.getElementById('answerBox').textContent = data.answer;
+
+      const srcList = document.getElementById('sourcesList');
+      srcList.innerHTML = '';
+      data.sources.forEach((s, idx) => {
+        const div = document.createElement('div');
+        div.className = 'source-card';
+        div.innerHTML = `
+          <div class="source-head">
+            <span>[${idx + 1}] ${escapeHtml(s.doc_title)}</span>
+            <span>score: ${s.score}</span>
+          </div>
+          <div>${escapeHtml(s.text)}</div>
+        `;
+        srcList.appendChild(div);
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    refreshStatus();
+  </script>
+</body>
+</html>
